@@ -22,7 +22,7 @@ huggingface-cli login
 python dataset_prep/upload_raw_jokes.py \
   --input extracted_jokes/jokes.jsonl \
   --summary extracted_jokes/summary.json \
-  --repo-id shahedmomenzadeh/persian-jokes-raw
+  --repo-id shahedm2001/persian-jokes-raw
 ```
 
 ### 2. Clean, Generate SFT Prompts with Gemma 4 & Upload (Colab L4 GPU)
@@ -34,8 +34,8 @@ pip install -r dataset_prep/requirements.txt
 pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
 
 python dataset_prep/generate_sft_gemma4.py \
-  --source-hf-repo shahedmomenzadeh/persian-jokes-raw \
-  --target-hf-repo shahedmomenzadeh/persian-jokes-sft \
+  --source-hf-repo shahedm2001/persian-jokes-raw \
+  --target-hf-repo shahedm2001/persian-jokes-sft \
   --model-preset 12b \
   --cache-path prompt_cache.jsonl
 ```
