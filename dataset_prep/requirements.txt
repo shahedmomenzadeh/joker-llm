@@ -1,0 +1,5 @@
+huggingface_hub>=0.25.0
+numpy>=1.26.0
+tqdm>=4.66.0
+# Install llama-cpp-python with CUDA on Colab L4 before running generate_sft_gemma4.py:
+# pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124

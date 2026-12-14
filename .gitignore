@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Local raw / intermediate data & model weights
+raw_data/
+extracted_jokes/
+1.23
+*.gguf
+sft_output/
+sft_dry_run/
+prompt_cache.jsonl
+.env
