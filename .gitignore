@@ -18,3 +18,7 @@ sft_output/
 sft_dry_run/
 prompt_cache.jsonl
 .env
+training_runs/
+wandb/
+runs/
+merged_model/
