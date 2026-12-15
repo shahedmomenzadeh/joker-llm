@@ -52,9 +52,8 @@ def load_base_and_adapter(
 
     use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     model_kwargs = {
-        "torch_dtype": torch.bfloat16 if use_bf16 else torch.float16,
+        "dtype": torch.bfloat16 if use_bf16 else torch.float16,
         "device_map": "auto",
-        "attn_implementation": "sdpa",
         "token": token,
     }
     model_cls = getattr(transformers, "AutoModelForMultimodalLM", AutoModelForCausalLM)

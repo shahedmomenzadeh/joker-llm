@@ -126,9 +126,10 @@ def load_model_and_tokenizer(cfg: TrainConfig, token: str | None) -> tuple[Any, 
 
     model_kwargs: dict[str, Any] = {
         "device_map": "auto",
-        "attn_implementation": cfg.attn_implementation,
         "token": token,
     }
+    if cfg.attn_implementation and cfg.attn_implementation != "auto":
+        model_kwargs["attn_implementation"] = cfg.attn_implementation
 
     if cfg.load_in_4bit:
         from transformers import BitsAndBytesConfig
@@ -141,11 +142,28 @@ def load_model_and_tokenizer(cfg: TrainConfig, token: str | None) -> tuple[Any, 
         )
     else:
         use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-        model_kwargs["torch_dtype"] = torch.bfloat16 if use_bf16 else torch.float16
+        model_kwargs["dtype"] = torch.bfloat16 if use_bf16 else torch.float16
 
     model_cls = getattr(transformers, "AutoModelForMultimodalLM", AutoModelForCausalLM)
     try:
         model = model_cls.from_pretrained(cfg.model_id, **model_kwargs)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if "attn_implementation" in model_kwargs and (
+            "does not support an attention implementation" in err_msg
+            or "scaled_dot_product_attention" in err_msg
+        ):
+            print(
+                f"[WARN] attn_implementation={model_kwargs['attn_implementation']!r} unsupported by "
+                "one or more sub-models; retrying with auto attention selection.",
+                file=sys.stderr,
+            )
+            model_kwargs.pop("attn_implementation", None)
+            model = model_cls.from_pretrained(cfg.model_id, **model_kwargs)
+        elif model_cls is not AutoModelForCausalLM:
+            model = AutoModelForCausalLM.from_pretrained(cfg.model_id, **model_kwargs)
+        else:
+            raise
     except Exception as exc:
         err_msg = str(exc)
         if "401" in err_msg or "403" in err_msg or "gated" in err_msg.lower():
@@ -360,14 +378,12 @@ def main() -> None:
         "gradient_accumulation_steps": cfg.gradient_accumulation_steps,
         "learning_rate": cfg.learning_rate,
         "lr_scheduler_type": cfg.lr_scheduler_type,
-        "warmup_ratio": cfg.warmup_ratio,
         "weight_decay": cfg.weight_decay,
         "max_grad_norm": cfg.max_grad_norm,
         "optim": cfg.optim,
         "bf16": use_bf16,
         "fp16": torch.cuda.is_available() and not use_bf16,
         "tf32": torch.cuda.is_available(),
-        "group_by_length": cfg.group_by_length,
         "length_column_name": "length",
         "logging_steps": cfg.logging_steps,
         "logging_first_step": True,
@@ -386,6 +402,16 @@ def main() -> None:
     }
 
     ta_sig = inspect.signature(TrainingArguments.__init__)
+    if "warmup_ratio" in ta_sig.parameters:
+        ta_kwargs["warmup_ratio"] = cfg.warmup_ratio
+    elif "warmup_steps" in ta_sig.parameters:
+        ta_kwargs["warmup_steps"] = cfg.warmup_ratio
+
+    if "group_by_length" in ta_sig.parameters:
+        ta_kwargs["group_by_length"] = cfg.group_by_length
+    elif "train_sampling_strategy" in ta_sig.parameters and cfg.group_by_length:
+        ta_kwargs["train_sampling_strategy"] = "group_by_length"
+
     neftune_hook_handle = None
     if "neftune_noise_alpha" in ta_sig.parameters:
         ta_kwargs["neftune_noise_alpha"] = cfg.neftune_noise_alpha

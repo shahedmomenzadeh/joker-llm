@@ -23,7 +23,7 @@ class TrainConfig:
     enable_thinking: bool = False
     max_seq_length: int = 1024
     load_in_4bit: bool = False
-    attn_implementation: str = "sdpa"
+    attn_implementation: str | None = None
 
     # LoRA (strictly text backbone projections; multimodal towers excluded)
     lora_r: int = 32
