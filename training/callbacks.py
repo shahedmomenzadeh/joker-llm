@@ -253,6 +253,16 @@ def build_model_card(
     hub_model_id = config_dict.get("hub_model_id", "shahedm2001/gemma4-e2b-joker-lora")
     best_ppl = safe_perplexity(best_eval_loss)
 
+    from training.config import HUB_ID_PATTERN
+
+    has_hub_dataset = bool(dataset_id and HUB_ID_PATTERN.match(str(dataset_id)))
+    dataset_yaml = f"\ndatasets:\n- {dataset_id}" if has_hub_dataset else ""
+    dataset_prose = (
+        f"[`{dataset_id}`](https://huggingface.co/datasets/{dataset_id})"
+        if has_hub_dataset
+        else f"`{dataset_id or 'local-dataset'}`"
+    )
+
     sample_md_lines: list[str] = []
     for item in sample_outputs:
         sample_md_lines.append(
@@ -267,9 +277,7 @@ def build_model_card(
         test_block = f"\n- **Held-out Test Loss**: `{test_loss}` (PPL `{test_ppl}`)"
 
     return f"""---
-base_model: {base_model}
-datasets:
-- {dataset_id}
+base_model: {base_model}{dataset_yaml}
 language:
 - fa
 library_name: peft
@@ -284,7 +292,7 @@ tags:
 
 # {hub_model_id}
 
-LoRA adapter fine-tuned from [`{base_model}`](https://huggingface.co/{base_model}) on [`{dataset_id}`](https://huggingface.co/datasets/{dataset_id}) for Persian humor & joke generation.
+LoRA adapter fine-tuned from [`{base_model}`](https://huggingface.co/{base_model}) on {dataset_prose} for Persian humor & joke generation.
 
 ## Training Summary
 
@@ -413,7 +421,11 @@ class HFStepCheckpointCallback(TrainerCallback):
             shutil.rmtree(stage_path)
         stage_path.mkdir(parents=True, exist_ok=True)
 
-        model.save_pretrained(str(stage_path))
+        peft_cfg = getattr(model, "peft_config", None)
+        if isinstance(peft_cfg, dict) and len(peft_cfg) > 1 and "default" in peft_cfg:
+            model.save_pretrained(str(stage_path), selected_adapters=["default"])
+        else:
+            model.save_pretrained(str(stage_path))
         if self.tokenizer is not None:
             self.tokenizer.save_pretrained(str(stage_path))
 
